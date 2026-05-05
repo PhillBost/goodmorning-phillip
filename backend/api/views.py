@@ -43,3 +43,22 @@ def weather(request, city):
             {"error": "Network error"},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
+    
+@api_view(['GET'])
+def gmail_auth(request):
+    try:
+        flow = Flow.from_client_secrets_file(
+            CLIENT_SECRETS_FILE,
+            scopes=["https://www.googleapis.com/auth/gmail.readonly"],
+            redirect_uri="http://localhost:8000/api/auth/callback/"
+        )
+
+        auth_url, _ = flow.authorization_url(prompt='consent')
+
+        return Response({"auth_url": auth_url}, status=status.HTTP_200_OK)
+
+    except Exception as e:
+        return Response(
+            {"error": str(e)},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
