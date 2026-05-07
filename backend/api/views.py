@@ -8,8 +8,11 @@ import requests
 
 from .models import WeatherReport
 
+load_dotenv()
+
 # PUT THIS IN A .ENV SOON :)
 API_KEY_WEATHER = os.getenv("WEATHER_API_KEY")
+CLIENT_SECRETS_FILE = os.getenv("567177951433-t1g7ltiqbvp5ijpcbu9qqdb12d5gr1m4.apps.googleusercontent.com")
 # Create your views here.
 
 @api_view(['GET'])
@@ -52,7 +55,6 @@ def gmail_auth(request):
             scopes=["https://www.googleapis.com/auth/gmail.readonly"],
             redirect_uri="http://localhost:8000/api/auth/callback/"
         )
-
         auth_url, _ = flow.authorization_url(prompt='consent')
 
         return Response({"auth_url": auth_url}, status=status.HTTP_200_OK)
@@ -61,4 +63,47 @@ def gmail_auth(request):
         return Response(
             {"error": str(e)},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+    
+@api_view(['GET'])
+def gmail_callback(request):
+    try:
+        flow = Flow.from_client_secrets_file(
+            CLIENT_SECRETS_FILE,
+            scopes=["http://www.googleapis.com/auth/gmail.readonly"],
+            redirect_uri="http://localhost:8000/api/auth/callback/" 
+        )
+
+        return Response({"message": "Authenticated"}, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response(
+            {"error": str(e)},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+@api_view(['GET'])
+def get_emails(request):
+    creds = request.session.get('credentials')
+
+    if not creds:
+        return Response(
+            {"error": "Not authenticated"},
+            status = status.HTTP_401_UNAUTHORIZED
+        )
+    try:
+        credentials = Credentials(**creds)
+        service = build('gmail', 'v1', credentials=credentials)
+
+        results = service.users().messages().list(
+            userId='me',
+            maxResults=10
+        ).execute()
+
+        messages = results.get('messages', [])
+
+        return Response(messages, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response(
+            {"error": str(e)},
+            status = status.HTTP_500_INTERNAL_SERVER_ERROR
         )
